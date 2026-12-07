@@ -1,6 +1,7 @@
 /**
- * NovaShop - Pruebas unitarias (29 casos)
- * Cubren M1 Cuentas, M2 Búsqueda básica, M3 Búsqueda avanzada y M4 Catálogo.
+ * NovaShop - Pruebas unitarias (41 casos)
+ * Cubren M1 Cuentas, M2 Búsqueda básica, M3 Búsqueda avanzada, M4 Catálogo,
+ * M5 Compra por artículo y M6 Carrito de compras.
  * Responsable: CCGA (Quality & Testing Manager).
  */
 (function (ns) {
@@ -187,6 +188,94 @@
         ids[a.id] = true;
         esperar(a.nombre && a.precio > 0 && a.stock >= 0 && a.imagen, 'Datos incompletos en ' + a.id);
       });
+    });
+
+    // ---------- M5 · Compra por artículo ----------
+    // Copia fresca de la muestra para que las compras no alteren los datos de M2-M3.
+    function muestraCompra() { return muestra.map(function (a) { return Object.assign({}, a); }); }
+
+    prueba('P30', 'M5', 'cantidadDisponible resta lo que ya está en el carrito y nunca es negativa', function () {
+      igual(ns.cantidadDisponible(muestra[0], 3), 7);
+      igual(ns.cantidadDisponible(muestra[0], 15), 0);
+    });
+    prueba('P31', 'M5', 'validarCantidad acepta una cantidad dentro del stock', function () {
+      igual(ns.validarCantidad(muestra[0], 10, 0), '');
+    });
+    prueba('P32', 'M5', 'validarCantidad rechaza cero, negativos, decimales y texto', function () {
+      [0, -2, 1.5, 'abc'].forEach(function (c) {
+        esperar(ns.validarCantidad(muestra[0], c, 0) !== '', 'Aceptó la cantidad ' + JSON.stringify(c));
+      });
+    });
+    prueba('P33', 'M5', 'validarCantidad rechaza artículos agotados o inexistentes', function () {
+      esperar(ns.validarCantidad(muestra[1], 1, 0).indexOf('agotado') !== -1, 'No avisó que está agotado');
+      esperar(ns.validarCantidad(null, 1, 0) !== '', 'Aceptó un artículo inexistente');
+    });
+    prueba('P34', 'M5', 'validarCantidad no deja superar el stock sumando lo del carrito', function () {
+      esperar(ns.validarCantidad(muestra[0], 11, 0) !== '', 'Aceptó más unidades que el stock');
+      esperar(ns.validarCantidad(muestra[0], 3, 8) !== '', 'No tuvo en cuenta lo que ya hay en el carrito');
+    });
+    prueba('P35', 'M5', 'No confirma la compra sin sesión iniciada', function () {
+      ns.cerrarSesion();
+      ns.vaciarCarrito();
+      var cat = muestraCompra();
+      ns.agregarAlCarrito(cat, 'T1', 1);
+      var r = ns.confirmarCompra(cat);
+      esperar(!r.ok, 'Confirmó una compra sin sesión');
+      igual(ns.obtenerCarrito().length, 1, 'El carrito no debe vaciarse');
+    });
+    prueba('P36', 'M5', 'Confirma la compra: guarda el pedido, descuenta stock y vacía el carrito', function () {
+      ns.iniciarSesion('ana@correo.com', 'clave123');
+      ns.vaciarCarrito();
+      var cat = muestraCompra();
+      ns.agregarAlCarrito(cat, 'T1', 2);
+      ns.agregarAlCarrito(cat, 'T4', 1);
+      var r = ns.confirmarCompra(cat);
+      esperar(r.ok, 'La compra falló: ' + r.mensaje);
+      igual(r.pedido.total, 2 * 1200 + 5000, 'Total del pedido');
+      igual(r.pedido.cliente, 'ana@correo.com', 'Cliente del pedido');
+      igual(cat[0].stock, 8, 'Stock de T1 después de la compra');
+      igual(ns.obtenerCarrito().length, 0, 'El carrito debe quedar vacío');
+      igual(ns.obtenerPedidos().length, 1, 'Pedidos guardados');
+      ns.cerrarSesion();
+    });
+
+    // ---------- M6 · Carrito de compras ----------
+    prueba('P37', 'M6', 'Agregar el mismo artículo dos veces suma las unidades', function () {
+      ns.vaciarCarrito();
+      var cat = muestraCompra();
+      esperar(ns.agregarAlCarrito(cat, 'T3', 2).ok, 'No agregó la primera vez');
+      esperar(ns.agregarAlCarrito(cat, 'T3', 1).ok, 'No agregó la segunda vez');
+      igual(ns.obtenerCarrito().length, 1, 'Debe haber una sola línea');
+      igual(ns.cantidadEnCarrito('T3'), 3);
+    });
+    prueba('P38', 'M6', 'No deja agregar más unidades que el stock disponible', function () {
+      var cat = muestraCompra();
+      esperar(!ns.agregarAlCarrito(cat, 'T3', 3).ok, 'Superó el stock de T3 (5 unidades)');
+      igual(ns.cantidadEnCarrito('T3'), 3, 'El carrito no debe cambiar');
+    });
+    prueba('P39', 'M6', 'cambiarCantidad actualiza la cantidad y con 0 elimina el artículo', function () {
+      var cat = muestraCompra();
+      esperar(ns.cambiarCantidad(cat, 'T3', 5).ok, 'No actualizó la cantidad');
+      igual(ns.cantidadEnCarrito('T3'), 5);
+      ns.cambiarCantidad(cat, 'T3', 0);
+      igual(ns.cantidadEnCarrito('T3'), 0, 'No eliminó el artículo');
+    });
+    prueba('P40', 'M6', 'quitarDelCarrito y vaciarCarrito eliminan los artículos', function () {
+      var cat = muestraCompra();
+      ns.agregarAlCarrito(cat, 'T1', 1);
+      ns.agregarAlCarrito(cat, 'T4', 1);
+      ns.quitarDelCarrito('T1');
+      igual(ns.obtenerCarrito().length, 1, 'Después de quitar T1');
+      ns.vaciarCarrito();
+      igual(ns.obtenerCarrito().length, 0, 'Después de vaciar');
+    });
+    prueba('P41', 'M6', 'calcularTotales suma subtotales y unidades e ignora artículos inexistentes', function () {
+      var carrito = [{ id: 'T1', cantidad: 3 }, { id: 'T4', cantidad: 2 }, { id: 'XX', cantidad: 9 }];
+      var r = ns.calcularTotales(carrito, muestra);
+      igual(r.items.length, 2, 'Líneas válidas');
+      igual(r.items[0].subtotal, 3600, 'Subtotal de T1');
+      igual(r.unidades, 5, 'Unidades');
+      igual(r.total, 3600 + 10000, 'Total');
     });
 
     return resultados;
