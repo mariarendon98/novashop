@@ -73,9 +73,9 @@ function renderizarCuadricula(listaArticulos) {
             <span class="text-base font-extrabold text-blue-800">${formatearCOP(art.precio)}</span>
           </div>
           <div class="text-right">
-            <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-block">
-              ${art.stock} disp.
-            </span>
+            ${art.stock > 0
+              ? `<span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-block">${art.stock} disp.</span>`
+              : `<span class="text-[11px] font-semibold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200 inline-block">Agotado</span>`}
           </div>
         </div>
       </div>

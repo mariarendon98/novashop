@@ -1,11 +1,11 @@
 /**
  * js/app.js
- * Controlador principal de NovaShop - Integración Ciclo 1 (M1, M2, M3, M4)
+ * Controlador principal de NovaShop - Integración final (M1 a M6)
  * Elevated Labs - Subgrupo 4
  */
 
 document.addEventListener("DOMContentLoaded", () => {
-  console.log("Iniciando NovaShop integrado: M1 (Cuentas), M2 (Búsqueda), M3 (Filtros), M4 (Catálogo)");
+  console.log("Iniciando NovaShop integrado: M1 (Cuentas), M2 (Búsqueda), M3 (Filtros), M4 (Catálogo), M5 (Compra), M6 (Carrito)");
 
   const ns = window.NovaShop || {};
 
@@ -249,12 +249,16 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (typeof ocultarModalDetalle === "function") ocultarModalDetalle();
+      if (ns.cerrarCarrito) ns.cerrarCarrito();
       if (authModal) {
         authModal.classList.add("hidden");
         authModal.classList.remove("flex");
       }
     }
   });
+
+  // Volver a pintar el catálogo cuando una compra cambia el stock (M5/M6)
+  document.addEventListener("novashop:actualizar", aplicarFiltrosYOrden);
 
   // --- INICIALIZACIÓN ---
   actualizarEstadoSesion();
